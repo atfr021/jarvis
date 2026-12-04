@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#02060f">
-<title>J.A.R.V.I.S. (v5)</title>
+<title>J.A.R.V.I.S. (v5.1)</title>
 <style>
-  html,body{margin:0;height:100%;background:#02060f;overflow:hidden;font-family:"Segoe UI",Arial,sans-serif;color:#7fe9ff}
+  html,body{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;margin:0;height:100%;background:#02060f;overflow:hidden;font-family:"Segoe UI",Arial,sans-serif;color:#7fe9ff}
   canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   #ui{position:fixed;left:0;right:0;bottom:6vh;display:flex;flex-direction:column;align-items:center;gap:14px;z-index:2}
   #label{letter-spacing:.5em;font-size:clamp(14px,2.4vw,22px);text-shadow:0 0 12px #00d9ff}
@@ -166,16 +166,20 @@ async function enterFS(){
     else if(app.webkitRequestFullscreen)app.webkitRequestFullscreen();
     else{statusEl.textContent='TELA CHEIA NAO SUPORTADA: USE F11';return}
     try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('portrait')}catch(_){}
-  }catch(e){statusEl.textContent='TELA CHEIA BLOQUEADA: USE F11';console.error(e)}
+  }catch(e){statusEl.textContent='TELA CHEIA RECUSADA ('+e.name+'): USE O BOTAO';console.error(e)}
 }
 function exitFS(){(document.exitFullscreen||document.webkitExitFullscreen).call(document)}
 function toggleFS(){fsEl()?exitFS():enterFS()}
-fsbtn.onclick=toggleFS;
-cv.addEventListener('dblclick',toggleFS);
-// toque duplo no celular (Android)
-let lastTap=0;
-cv.addEventListener('touchend',e=>{const n=Date.now();if(n-lastTap<350){e.preventDefault();toggleFS();lastTap=0}else lastTap=n},{passive:false});
-addEventListener('keydown',e=>{if(e.key==='f'||e.key==='F')toggleFS()}); // Esc sai sozinho
+fsbtn.onclick=safeToggle;
+// toque/clique duplo em qualquer lugar fora dos botoes (desktop e Android)
+let lastUp=0,lastX=0,lastY=0,lastToggle=0;
+function safeToggle(){const n=Date.now();if(n-lastToggle<700)return;lastToggle=n;toggleFS()}
+document.addEventListener('pointerup',e=>{
+  if(e.target.closest('button'))return;
+  const n=Date.now(),near=Math.hypot(e.clientX-lastX,e.clientY-lastY)<60;
+  if(n-lastUp<400&&near){lastUp=0;safeToggle()}else{lastUp=n;lastX=e.clientX;lastY=e.clientY}
+});
+addEventListener('keydown',e=>{if(e.key==='f'||e.key==='F')safeToggle()}); // Esc sai sozinho
 function onFSChange(){
   const on=!!fsEl();
   document.body.classList.toggle('fs',on);
