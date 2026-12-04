@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#02060f">
-<title>J.A.R.V.I.S. (v5.1)</title>
+<title>J.A.R.V.I.S. (v5.2)</title>
 <style>
   html,body{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;margin:0;height:100%;background:#02060f;overflow:hidden;font-family:"Segoe UI",Arial,sans-serif;color:#7fe9ff}
   canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -161,6 +161,7 @@ draw();
 const fsbtn=document.getElementById('fsbtn'),app=document.documentElement;
 const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
 async function enterFS(){
+  if(document.fullscreenEnabled===false&&!document.webkitFullscreenEnabled){statusEl.textContent='TELA CHEIA DESATIVADA AQUI: ABRA O LINK NO CHROME (NAO DENTRO DE OUTRO APP)';return}
   try{
     if(app.requestFullscreen)await app.requestFullscreen({navigationUI:'hide'});
     else if(app.webkitRequestFullscreen)app.webkitRequestFullscreen();
