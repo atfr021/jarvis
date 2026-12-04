@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>J.A.R.V.I.S.</title>
+<title>J.A.R.V.I.S. (v3)</title>
 <style>
   html,body{margin:0;height:100%;background:#02060f;overflow:hidden;font-family:"Segoe UI",Arial,sans-serif;color:#7fe9ff}
   canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -40,7 +40,9 @@ async function start(){
     audioCtx=new (window.AudioContext||window.webkitAudioContext)();
     const src=audioCtx.createMediaStreamSource(stream);
     analyser=audioCtx.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=.75;
-    src.connect(analyser);
+    const hp=audioCtx.createBiquadFilter();hp.type='highpass';hp.frequency.value=250;hp.Q.value=0.7;
+    const lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3400;lp.Q.value=0.7;
+    src.connect(hp);hp.connect(lp);lp.connect(analyser);
     if(audioCtx.state==='suspended')await audioCtx.resume();
     freq=new Uint8Array(analyser.frequencyBinCount);wave=new Uint8Array(analyser.fftSize);
     btn.textContent='PARAR';statusEl.textContent='OUVINDO';
@@ -53,13 +55,18 @@ function stop(){
 }
 btn.onclick=()=>analyser?stop():start();
 
+let noiseFloor=0.02;
 function getLevel(){
   if(!analyser)return 0;
   analyser.getByteTimeDomainData(wave);
   let sum=0;for(let i=0;i<wave.length;i++){const v=(wave[i]-128)/128;sum+=v*v}
-  return Math.min(1,Math.sqrt(sum/wave.length)*4.5);
+  const rms=Math.sqrt(sum/wave.length);
+  // noise floor follows quiet sound slowly, rises very slowly with loud sound
+  if(rms<noiseFloor)noiseFloor+= (rms-noiseFloor)*0.05; else noiseFloor+=(rms-noiseFloor)*0.002;
+  const gate=noiseFloor*2.2+0.004;
+  if(rms<gate)return 0;
+  return Math.min(1,(rms-gate)*9);
 }
-
 function ring(cx,cy,r,w,alpha,start,end,dash){
   ctx.beginPath();ctx.setLineDash(dash||[]);ctx.lineWidth=w;
   ctx.strokeStyle=`rgba(80,225,255,${alpha})`;ctx.arc(cx,cy,r,start,end);ctx.stroke();ctx.setLineDash([]);
@@ -100,7 +107,7 @@ function draw(){
   if(analyser){analyser.getByteFrequencyData(freq)}
   const bars=96;
   for(let i=0;i<bars;i++){
-    const v=analyser?freq[Math.floor(i*freq.length*.6/bars)]/255:(.08+.05*Math.sin(t*2+i*.4));
+    const v=analyser&&L>0.02?freq[Math.floor(i*freq.length*.6/bars)]/255:(.08+.05*Math.sin(t*2+i*.4));
     const a=i/bars*Math.PI*2-Math.PI/2, r0=R*.98, r1=r0+6+v*R*.55;
     ctx.strokeStyle=`rgba(${90+v*120},${220+v*35},255,${.35+v*.65})`;ctx.lineWidth=2.2;
     ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*r0,cy+Math.sin(a)*r0);ctx.lineTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1);ctx.stroke();
