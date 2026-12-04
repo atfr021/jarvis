@@ -2,8 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>J.A.R.V.I.S. (v3)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#02060f">
+<title>J.A.R.V.I.S. (v5)</title>
 <style>
   html,body{margin:0;height:100%;background:#02060f;overflow:hidden;font-family:"Segoe UI",Arial,sans-serif;color:#7fe9ff}
   canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -12,14 +13,22 @@
   #status{font-size:13px;letter-spacing:.2em;opacity:.75}
   button{background:rgba(0,40,70,.55);color:#aef4ff;border:1px solid #2fd8ff;border-radius:30px;padding:12px 34px;font-size:15px;letter-spacing:.25em;cursor:pointer;box-shadow:0 0 18px rgba(0,217,255,.35)}
   button:hover{background:rgba(0,80,120,.6)}
+  #btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  #ui{transition:opacity .6s}
+  body.fs.idle #ui{opacity:0;pointer-events:none}
+  body.fs.idle{cursor:none}
+  @media (pointer:coarse){button{min-height:56px;padding:16px 30px;font-size:16px}}
 </style>
 </head>
-<body>
+<body id="app">
 <canvas id="c"></canvas>
 <div id="ui">
   <div id="label">J.A.R.V.I.S.</div>
   <div id="status">TOQUE EM INICIAR PARA LIGAR O MICROFONE</div>
-  <button id="btn">INICIAR</button>
+  <div id="btns">
+    <button id="btn">INICIAR</button>
+    <button id="fsbtn">TELA CHEIA</button>
+  </div>
 </div>
 <script>
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
@@ -147,6 +156,39 @@ function draw(){
   requestAnimationFrame(draw);
 }
 draw();
+
+// ===== Tela cheia (Fullscreen API) =====
+const fsbtn=document.getElementById('fsbtn'),app=document.documentElement;
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+async function enterFS(){
+  try{
+    if(app.requestFullscreen)await app.requestFullscreen({navigationUI:'hide'});
+    else if(app.webkitRequestFullscreen)app.webkitRequestFullscreen();
+    else{statusEl.textContent='TELA CHEIA NAO SUPORTADA: USE F11';return}
+    try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('portrait')}catch(_){}
+  }catch(e){statusEl.textContent='TELA CHEIA BLOQUEADA: USE F11';console.error(e)}
+}
+function exitFS(){(document.exitFullscreen||document.webkitExitFullscreen).call(document)}
+function toggleFS(){fsEl()?exitFS():enterFS()}
+fsbtn.onclick=toggleFS;
+cv.addEventListener('dblclick',toggleFS);
+// toque duplo no celular (Android)
+let lastTap=0;
+cv.addEventListener('touchend',e=>{const n=Date.now();if(n-lastTap<350){e.preventDefault();toggleFS();lastTap=0}else lastTap=n},{passive:false});
+addEventListener('keydown',e=>{if(e.key==='f'||e.key==='F')toggleFS()}); // Esc sai sozinho
+function onFSChange(){
+  const on=!!fsEl();
+  document.body.classList.toggle('fs',on);
+  fsbtn.textContent=on?'SAIR DA TELA CHEIA':'TELA CHEIA';
+  resize();poke();
+}
+document.addEventListener('fullscreenchange',onFSChange);
+document.addEventListener('webkitfullscreenchange',onFSChange);
+// em tela cheia, esconde os botoes e o cursor apos 3 s parado
+let idleT;
+function poke(){document.body.classList.remove('idle');clearTimeout(idleT);
+  if(fsEl())idleT=setTimeout(()=>document.body.classList.add('idle'),3000)}
+['mousemove','touchstart','keydown'].forEach(ev=>addEventListener(ev,poke));
 </script>
 </body>
 </html>
