@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#02060f">
-<title>J.A.R.V.I.S. (v5.2)</title>
+<title>J.A.R.V.I.S. (v5.3)</title>
 <style>
   html,body{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;margin:0;height:100%;background:#02060f;overflow:hidden;font-family:"Segoe UI",Arial,sans-serif;color:#7fe9ff}
   canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -15,7 +15,7 @@
   button:hover{background:rgba(0,80,120,.6)}
   #btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
   #ui{transition:opacity .6s}
-  body.fs.idle #ui{opacity:0;pointer-events:none}
+  body.fs.idle #ui{opacity:0}
   body.fs.idle{cursor:none}
   @media (pointer:coarse){button{min-height:56px;padding:16px 30px;font-size:16px}}
 </style>
@@ -41,6 +41,7 @@ let audioCtx=null,analyser=null,stream=null,freq=null,wave=null,level=0,smooth=0
 const particles=Array.from({length:140},()=>({a:Math.random()*Math.PI*2,r:Math.random(),s:.0015+Math.random()*.004,z:Math.random()}));
 
 async function start(){
+  statusEl.textContent='LIGANDO MICROFONE...';
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     statusEl.textContent='MICROFONE BLOQUEADO: ESTA PAGINA PRECISA ABRIR POR UM LINK HTTPS';return;
   }
@@ -55,7 +56,8 @@ async function start(){
     if(audioCtx.state==='suspended')await audioCtx.resume();
     freq=new Uint8Array(analyser.frequencyBinCount);wave=new Uint8Array(analyser.fftSize);
     btn.textContent='PARAR';statusEl.textContent='OUVINDO';
-  }catch(e){statusEl.textContent=(e.name==='NotAllowedError'?'PERMITA O MICROFONE NO NAVEGADOR':'ERRO: '+e.name);console.error(e)}
+    stream.getAudioTracks()[0].onended=()=>{stop();statusEl.textContent='MICROFONE INTERROMPIDO: TOQUE EM INICIAR'};
+  }catch(e){statusEl.textContent=(e.name==='NotAllowedError'?'PERMITA O MICROFONE NO NAVEGADOR':(e.name==='NotReadableError'||e.name==='AbortError')?'MICROFONE EM USO POR OUTRO APP (LIGACAO?)':'ERRO: '+e.name);console.error(e)}
 }
 function stop(){
   if(stream)stream.getTracks().forEach(t=>t.stop());
@@ -176,7 +178,7 @@ fsbtn.onclick=safeToggle;
 let lastUp=0,lastX=0,lastY=0,lastToggle=0;
 function safeToggle(){const n=Date.now();if(n-lastToggle<700)return;lastToggle=n;toggleFS()}
 document.addEventListener('pointerup',e=>{
-  if(e.target.closest('button'))return;
+  if(e.target.closest('button,#ui'))return;
   const n=Date.now(),near=Math.hypot(e.clientX-lastX,e.clientY-lastY)<60;
   if(n-lastUp<400&&near){lastUp=0;safeToggle()}else{lastUp=n;lastX=e.clientX;lastY=e.clientY}
 });
